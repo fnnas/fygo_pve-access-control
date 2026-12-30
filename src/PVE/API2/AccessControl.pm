@@ -17,6 +17,7 @@ use PVE::JSONSchema qw(get_standard_option);
 use PVE::API2::Domains;
 use PVE::API2::User;
 use PVE::API2::Group;
+use PVE::API2::GroupPolicy;
 use PVE::API2::Role;
 use PVE::API2::ACL;
 use PVE::API2::OpenId;
@@ -29,6 +30,11 @@ use base qw(PVE::RESTHandler);
 __PACKAGE__->register_method({
     subclass => "PVE::API2::User",
     path => 'users',
+});
+
+__PACKAGE__->register_method({
+    subclass => "PVE::API2::GroupPolicy",
+    path => 'group-policy',
 });
 
 __PACKAGE__->register_method({

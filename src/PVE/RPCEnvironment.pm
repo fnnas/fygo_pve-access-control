@@ -4,6 +4,7 @@ use strict;
 use warnings;
 
 use PVE::AccessControl;
+use PVE::GroupPolicy;
 use PVE::Cluster;
 use PVE::Exception qw(raise raise_param_exc raise_perm_exc);
 use PVE::INotify;
@@ -153,11 +154,18 @@ my $compile_acl_path = sub {
         delete $privs->{$priv} if !defined($privs->{$priv});
     }
 
+    PVE::GroupPolicy::restrict_vm($self, $user, $path, $privs);
+
     # cache privs
     $data->{privs}->{$path} = $privs;
 
     return $privs;
 };
+
+sub vm_group_policies {
+    my ($self, $user)=@_;
+    return PVE::GroupPolicy::policies($self, $user);
+}
 
 # this is the method used by permission check helpers below
 #
@@ -279,6 +287,9 @@ sub compute_api_permission {
         }
     }
 
+    $res->{access}->{'fygo-limits'} = 1
+        if $self->check($authuser, '/access', ['Permissions.Modify'], 1);
+    $res->{vms}->{'fygo-policy'} = 1 if @{$self->vm_group_policies($authuser)};
     return $res;
 }
 
@@ -309,6 +320,9 @@ sub get_effective_permissions {
         },
     );
 
+    if (@{$self->vm_group_policies($user)}) {
+        $paths->{"/vms/$_"} = 1 for keys %{PVE::Cluster::get_vmlist()->{ids}};
+    }
     # paths referenced by pool definitions
     foreach my $pool (keys %{ $cfg->{pools} }) {
         my $d = $cfg->{pools}->{$pool};
@@ -523,7 +537,7 @@ sub check_perm_modify {
     if ($path =~ m|^/storage/.+$|) {
         push @$testperms, 'Datastore.Allocate';
     } elsif ($path =~ m|^/vms/.+$|) {
-        push @$testperms, 'VM.Allocate';
+        push @$testperms, 'VM.Allocate' if PVE::GroupPolicy::can_delegate($self, $username, $path);
     } elsif ($path =~ m|^/pool/.+$|) {
         push @$testperms, 'Pool.Allocate';
     }
@@ -673,6 +687,7 @@ sub init_request {
 
     PVE::Cluster::cfs_update();
 
+    delete @$self{qw(group_file group_policies policy_ids)};
     $self->{result_attributes} = {};
 
     my $userconfig; # we use this for regression tests

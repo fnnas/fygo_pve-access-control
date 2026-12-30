@@ -1,5 +1,6 @@
 
 API2_SOURCES= 		 	\
+	GroupPolicy.pm \
 	AccessControl.pm 	\
 	Domains.pm	 	\
 	ACL.pm		 	\

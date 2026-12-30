@@ -3,6 +3,7 @@ all:
 
 .PHONY: check
 check:
+	perl -I.. custom-limits.pl
 	perl -I.. parser_writer.pl
 	perl -I.. perm-test1.pl
 	perl -I.. perm-test2.pl
